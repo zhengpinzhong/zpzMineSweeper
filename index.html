@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>扫雷 - Minesweeper</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&display=swap');
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+      font-family: 'JetBrains Mono', 'Consolas', monospace;
+      color: #e8e8e8;
+      padding: 20px;
+    }
+
+    .game-container {
+      background: linear-gradient(180deg, #2d2d44 0%, #252538 100%);
+      padding: 16px;
+      border-radius: 8px;
+      box-shadow: 
+        0 4px 6px rgba(0, 0, 0, 0.4),
+        inset 0 1px 0 rgba(255, 255, 255, 0.1);
+      border: 2px solid #3d3d5c;
+    }
+
+    .game-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 12px;
+      margin-bottom: 12px;
+      background: #1e1e2e;
+      border-radius: 4px;
+      border: 2px solid #3d3d5c;
+    }
+
+    .mines-counter {
+      display: flex;
+      gap: 2px;
+      font-size: 24px;
+      font-weight: 600;
+      color: #ff4757;
+      background: #0d0d14;
+      padding: 4px 8px;
+      border-radius: 4px;
+      min-width: 60px;
+      justify-content: flex-end;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .face-button {
+      width: 40px;
+      height: 40px;
+      font-size: 24px;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      background: #3d3d5c;
+      transition: transform 0.1s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .face-button:hover {
+      background: #4d4d6c;
+      transform: scale(1.05);
+    }
+
+    .face-button:active {
+      transform: scale(0.95);
+    }
+
+    .timer {
+      display: flex;
+      gap: 2px;
+      font-size: 24px;
+      font-weight: 600;
+      color: #2ed573;
+      background: #0d0d14;
+      padding: 4px 8px;
+      border-radius: 4px;
+      min-width: 60px;
+      justify-content: flex-end;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .grid-container {
+      display: inline-block;
+      padding: 4px;
+      background: #3d3d5c;
+      border-radius: 4px;
+      border: 2px solid #2d2d44;
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.3);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(10, 28px);
+      grid-template-rows: repeat(10, 28px);
+      gap: 1px;
+      background: #3d3d5c;
+    }
+
+    .cell {
+      width: 28px;
+      height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
+      background: linear-gradient(145deg, #4a4a6a, #3a3a5a);
+      border: 2px solid;
+      border-color: #5a5a7a #2a2a3a #2a2a3a #5a5a7a;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+      transition: none;
+    }
+
+    .cell:hover:not(.revealed):not(.flagged) {
+      background: linear-gradient(145deg, #5a5a7a, #4a4a6a);
+    }
+
+    .cell:active:not(.revealed):not(.flagged) {
+      border-color: #2a2a3a #5a5a7a #5a5a7a #2a2a3a;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.3);
+    }
+
+    .cell.revealed {
+      background: #2a2a3a;
+      border: 1px solid #1a1a2a;
+      cursor: default;
+      box-shadow: none;
+    }
+
+    .cell.flagged {
+      color: #ff4757;
+      font-size: 16px;
+    }
+
+    .cell.mine {
+      background: #ff4757;
+      color: #1a1a2a;
+      font-size: 16px;
+    }
+
+    .cell.mine-hit {
+      background: linear-gradient(145deg, #d4af37, #b8860b);
+      color: #1a1a2a;
+    }
+
+    .cell .num-1 { color: #3498db; }
+    .cell .num-2 { color: #2ecc71; }
+    .cell .num-3 { color: #e74c3c; }
+    .cell .num-4 { color: #9b59b6; }
+    .cell .num-5 { color: #e67e22; }
+    .cell .num-6 { color: #1abc9c; }
+    .cell .num-7 { color: #34495e; }
+    .cell .num-8 { color: #7f8c8d; }
+
+    .game-over-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.7);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+    }
+
+    .game-over-overlay.show {
+      display: flex;
+    }
+
+    .game-over-box {
+      background: linear-gradient(180deg, #2d2d44 0%, #252538 100%);
+      padding: 32px;
+      border-radius: 12px;
+      text-align: center;
+      border: 2px solid #3d3d5c;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+    }
+
+    .game-over-box h2 {
+      margin-bottom: 16px;
+      font-size: 24px;
+    }
+
+    .game-over-box.win h2 { color: #2ed573; }
+    .game-over-box.lose h2 { color: #ff4757; }
+
+    .game-over-box p {
+      margin-bottom: 20px;
+      color: #a0a0b0;
+    }
+
+    .restart-btn {
+      padding: 12px 24px;
+      font-size: 16px;
+      font-family: inherit;
+      background: #3d3d5c;
+      color: #e8e8e8;
+      border: 2px solid #5a5a7a;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .restart-btn:hover {
+      background: #4d4d6c;
+      transform: scale(1.02);
+    }
+
+    .title {
+      margin-bottom: 20px;
+      font-size: 28px;
+      font-weight: 600;
+      color: #e8e8e8;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+    }
+
+    .message-area {
+      min-height: 44px;
+      margin-top: 12px;
+      padding: 10px 16px;
+      background: #1e1e2e;
+      border-radius: 4px;
+      border: 2px solid #3d3d5c;
+      font-size: 14px;
+      color: #e8e8e8;
+      text-align: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+  </style>
+</head>
+<body>
+  <h1 class="title">🏴‍☠️ 海贼王扫雷 One Piece Minesweeper</h1>
+  <div class="game-container">
+    <div class="game-header">
+      <div class="mines-counter" id="minesCounter">010</div>
+      <button class="face-button" id="faceBtn" title="重新开始">😊</button>
+      <div class="timer" id="timer">000</div>
+    </div>
+    <div class="grid-container">
+      <div class="grid" id="grid"></div>
+    </div>
+    <div class="message-area" id="messageArea">我把one piece放在这里了，想要我的财宝吗？去找吧！</div>
+  </div>
+
+  <div class="game-over-overlay" id="gameOverOverlay">
+    <div class="game-over-box" id="gameOverBox">
+      <h2 id="gameOverTitle">游戏结束</h2>
+      <p id="gameOverMessage"></p>
+      <button class="restart-btn" id="restartBtn">再来一局</button>
+    </div>
+  </div>
+
+  <script>
+    const ROWS = 10;
+    const COLS = 10;
+    const TOTAL_CELLS = ROWS * COLS;
+    const MINE_COUNT = 10;
+
+    let grid = [];
+    let revealed = [];
+    let flagged = [];
+    let gameOver = false;
+    let gameStarted = false;
+    let firstClick = true;
+    let hitCell = null;
+    let timerInterval = null;
+    let seconds = 0;
+    let lastRevealedBigNum = false;
+
+    const gridEl = document.getElementById('grid');
+    const messageArea = document.getElementById('messageArea');
+    const minesCounterEl = document.getElementById('minesCounter');
+    const timerEl = document.getElementById('timer');
+    const faceBtn = document.getElementById('faceBtn');
+    const gameOverOverlay = document.getElementById('gameOverOverlay');
+    const gameOverBox = document.getElementById('gameOverBox');
+    const gameOverTitle = document.getElementById('gameOverTitle');
+    const gameOverMessage = document.getElementById('gameOverMessage');
+    const restartBtn = document.getElementById('restartBtn');
+
+    function initGame() {
+      grid = [];
+      revealed = [];
+      flagged = [];
+      gameOver = false;
+      gameStarted = false;
+      firstClick = true;
+      hitCell = null;
+      lastRevealedBigNum = false;
+      seconds = 0;
+      clearInterval(timerInterval);
+      timerEl.textContent = '000';
+      faceBtn.textContent = '😊';
+      messageArea.textContent = '我把one piece放在这里了，想要我的财宝吗？去找吧！';
+
+      for (let r = 0; r < ROWS; r++) {
+        grid[r] = [];
+        revealed[r] = [];
+        flagged[r] = [];
+        for (let c = 0; c < COLS; c++) {
+          grid[r][c] = 0;
+          revealed[r][c] = false;
+          flagged[r][c] = false;
+        }
+      }
+      renderGrid();
+      updateMinesCounter();
+      updateMessage();
+    }
+
+    function placeMines(excludeR, excludeC) {
+      let placed = 0;
+      while (placed < MINE_COUNT) {
+        const r = Math.floor(Math.random() * ROWS);
+        const c = Math.floor(Math.random() * COLS);
+        if (grid[r][c] !== -1 && !(r === excludeR && c === excludeC)) {
+          grid[r][c] = -1;
+          placed++;
+        }
+      }
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          if (grid[r][c] !== -1) {
+            grid[r][c] = countAdjacentMines(r, c);
+          }
+        }
+      }
+    }
+
+    function countAdjacentMines(r, c) {
+      let count = 0;
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          const nr = r + dr, nc = c + dc;
+          if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS && grid[nr][nc] === -1) {
+            count++;
+          }
+        }
+      }
+      return count;
+    }
+
+    function revealCell(r, c) {
+      if (r < 0 || r >= ROWS || c < 0 || c >= COLS || revealed[r][c] || flagged[r][c]) return;
+
+      if (firstClick) {
+        firstClick = false;
+        placeMines(r, c);
+        gameStarted = true;
+        startTimer();
+      }
+
+      revealed[r][c] = true;
+      lastRevealedBigNum = (grid[r][c] >= 5 && grid[r][c] <= 8);
+
+      if (grid[r][c] === -1) {
+        gameOver = true;
+        hitCell = [r, c];
+        faceBtn.textContent = '💀';
+        revealAllMines(r, c);
+        showGameOver(false);
+        return;
+      }
+
+      if (grid[r][c] === 0) {
+        lastRevealedBigNum = false;
+        for (let dr = -1; dr <= 1; dr++) {
+          for (let dc = -1; dc <= 1; dc++) {
+            revealCell(r + dr, c + dc);
+          }
+        }
+      }
+
+      renderGrid();
+      updateMessage();
+      checkWin();
+    }
+
+    function revealAllMines(hitR, hitC) {
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          if (grid[r][c] === -1) {
+            revealed[r][c] = true;
+          }
+        }
+      }
+      renderGrid();
+    }
+
+    function toggleFlag(r, c) {
+      if (revealed[r][c] || gameOver) return;
+      flagged[r][c] = !flagged[r][c];
+      lastRevealedBigNum = false;
+      renderGrid();
+      updateMinesCounter();
+      updateMessage();
+    }
+
+    function getUnrevealedCount() {
+      let count = 0;
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          if (!revealed[r][c]) count++;
+        }
+      }
+      return count;
+    }
+
+    function updateMessage() {
+      if (gameOver) return;
+      const unrevealed = getUnrevealedCount();
+      if (unrevealed < 5) {
+        messageArea.textContent = '小心点，快要到那里了';
+      } else if (lastRevealedBigNum) {
+        messageArea.textContent = '危险⚠️';
+      } else if (gameStarted) {
+        messageArea.textContent = '继续寻找 One Piece 吧！';
+      } else {
+        messageArea.textContent = '我把one piece放在这里了，想要我的财宝吗？去找吧！';
+      }
+    }
+
+    function checkWin() {
+      let revealedCount = 0;
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          if (revealed[r][c]) revealedCount++;
+        }
+      }
+      if (revealedCount === TOTAL_CELLS - MINE_COUNT) {
+        gameOver = true;
+        faceBtn.textContent = '😎';
+        stopTimer();
+        showGameOver(true);
+      }
+    }
+
+    function startTimer() {
+      timerInterval = setInterval(() => {
+        seconds++;
+        timerEl.textContent = String(seconds).padStart(3, '0');
+      }, 1000);
+    }
+
+    function stopTimer() {
+      clearInterval(timerInterval);
+    }
+
+    function updateMinesCounter() {
+      let flagCount = 0;
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          if (flagged[r][c]) flagCount++;
+        }
+      }
+      minesCounterEl.textContent = String(MINE_COUNT - flagCount).padStart(3, '0');
+    }
+
+    function getCellContent(r, c) {
+      if (!revealed[r][c]) {
+        return flagged[r][c] ? '🚩' : '';
+      }
+      if (grid[r][c] === -1) {
+        return (hitCell && hitCell[0] === r && hitCell[1] === c) ? '🎁' : '💣';
+      }
+      if (grid[r][c] > 0) {
+        return grid[r][c];
+      }
+      return '';
+    }
+
+    function renderGrid() {
+      gridEl.innerHTML = '';
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const cell = document.createElement('div');
+          cell.className = 'cell';
+          if (revealed[r][c]) cell.classList.add('revealed');
+          if (flagged[r][c]) cell.classList.add('flagged');
+          if (grid[r][c] === -1 && revealed[r][c]) {
+            cell.classList.add('mine');
+            if (hitCell && hitCell[0] === r && hitCell[1] === c) {
+              cell.classList.add('mine-hit');
+            }
+          }
+          if (revealed[r][c] && grid[r][c] > 0) {
+            const span = document.createElement('span');
+            span.className = `num-${grid[r][c]}`;
+            span.textContent = grid[r][c];
+            cell.appendChild(span);
+          } else {
+            cell.textContent = getCellContent(r, c);
+          }
+
+          cell.addEventListener('click', () => {
+            if (!gameOver) revealCell(r, c);
+          });
+          cell.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+            if (!gameOver) toggleFlag(r, c);
+          });
+
+          gridEl.appendChild(cell);
+        }
+      }
+    }
+
+    function showGameOver(won) {
+      gameOverBox.className = 'game-over-box ' + (won ? 'win' : 'lose');
+      gameOverTitle.textContent = won ? '恭喜你成为了海贼王！' : '我是要成为海贼王的男人！';
+      gameOverMessage.textContent = won 
+        ? `用时 ${seconds} 秒，你找到了 One Piece！` 
+        : '你踩到了地雷... 下次一定！';
+      gameOverOverlay.classList.add('show');
+    }
+
+    faceBtn.addEventListener('click', () => {
+      gameOverOverlay.classList.remove('show');
+      initGame();
+    });
+
+    restartBtn.addEventListener('click', () => {
+      gameOverOverlay.classList.remove('show');
+      initGame();
+    });
+
+    initGame();
+  </script>
+</body>
+</html>
