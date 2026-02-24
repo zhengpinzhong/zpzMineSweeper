@@ -39,6 +39,48 @@ git push -u origin main
 4. Branch 选 `main`，Folder 选 `/ (root)`，保存
 5. 几分钟后访问：`https://你的用户名.github.io/zpzMineSweeper/`
 
+## 打包成 exe（Windows）
+
+使用 Electron 打包成可执行文件。
+
+### 在 macOS 上打包 Windows exe
+
+1. **安装 Wine**（NSIS 安装包需要，portable 免安装版可能不需要）：
+
+```bash
+brew install --cask wine-stable
+```
+
+2. **安装依赖并打包**：
+
+```bash
+npm install
+
+# 仅打包免安装版（推荐，通常无需 Wine）
+npm run build:win:portable
+
+# 或打包全部（含安装包，需要 Wine）
+npm run build
+```
+
+3. **输出文件**：在 `dist/` 目录
+   - `海贼王扫雷 1.0.0.exe` — 免安装，直接发给 Windows 用户运行
+
+### 打包 Mac 版本
+
+```bash
+npm run build:mac
+```
+
+输出：`dist/海贼王扫雷-1.0.0-arm64.dmg`（适用于 Apple Silicon Mac）
+
+### 在 Windows 上打包
+
+```bash
+npm install
+npm run build
+```
+
 ## 特性
 
 - 首次点击必为安全格（若为地雷会自动交换）
