@@ -24,6 +24,21 @@ open index.html
 npx serve .
 ```
 
+## GitHub Pages 部署
+
+1. 在 GitHub 创建新仓库（如 `zpzMineSweeper`）
+2. 在本地执行：
+
+```bash
+git remote add origin https://github.com/你的用户名/zpzMineSweeper.git
+git branch -M main
+git push -u origin main
+```
+
+3. 仓库 **Settings → Pages** → Source 选 **Deploy from a branch**
+4. Branch 选 `main`，Folder 选 `/ (root)`，保存
+5. 几分钟后访问：`https://你的用户名.github.io/zpzMineSweeper/`
+
 ## 特性
 
 - 首次点击必为安全格（若为地雷会自动交换）
